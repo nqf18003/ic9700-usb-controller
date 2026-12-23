@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IC-9700 USB コントローラー (for CW)</title>
+<link rel="stylesheet" href="style.css">
+<!-- オフライン対応（ホーム画面に追加）用。zip 版では make-zip.ps1 がこのコメントと manifest の行を消す -->
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#15181c">
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1 data-i18n="title"></h1>
+    <div class="topbtns">
+      <button id="colsBtn" class="langbtn"></button>
+      <button id="lang" class="langbtn" data-i18n="langButton"></button>
+    </div>
+  </div>
+
+  <!-- 広い画面（パソコン・タブレットの横向き）では 2 列。せまい画面では枠を無いものとして 1 列に並べる（順番は style.css の order） -->
+  <div class="cols">
+  <div class="col">
+  <div id="freq" class="freq">--.---.---</div>
+  <div class="unitrow">
+    <span id="unit" class="unit">MHz</span>
+    <button id="copy" class="copy" disabled data-i18n="copy"></button>
+    <button id="copyK" class="copy" disabled data-i18n="copyK"></button>
+  </div>
+  <div id="loading" class="loading" hidden>
+    <div id="loadingText"></div>
+    <div class="loadtrack"><div id="loadingBar" class="loadbar"></div></div>
+  </div>
+
+  <div class="tune">
+    <canvas id="knob" class="knob" data-i18n-aria="knob"></canvas>
+    <div class="side">
+      <div class="label" data-i18n="stepLabel"></div>
+      <div id="steps" class="steps">
+        <button id="stepFine">10 Hz</button>
+        <button id="stepTs">100 Hz（▼）</button>
+      </div>
+      <div class="lock" id="lockBox">
+        <span id="lock" class="track" role="switch" aria-checked="false" data-i18n-aria="lockAria"><span class="thumb"></span></span>
+        <span id="lockText"></span>
+      </div>
+    </div>
+  </div>
+
+  <section class="dtx" id="secBand">
+    <div class="label" data-i18n="bandTitle"></div>
+    <div id="bands" class="bandgrid three">
+      <button data-code="1" disabled>144</button>
+      <button data-code="2" disabled>430</button>
+      <button data-code="3" disabled>1200</button>
+    </div>
+    <!-- 今いるバンドの本体の記憶 3 つ（バンドボタンを押して読んだあとに出る） -->
+    <div id="stackBox" hidden>
+      <div class="label stacklabel" data-i18n="stackTitle"></div>
+      <div id="stack" class="fngrid three">
+        <button class="fn" disabled><span class="fnname"></span><span class="fnval">--</span></button>
+        <button class="fn" disabled><span class="fnname"></span><span class="fnval">--</span></button>
+        <button class="fn" disabled><span class="fnname"></span><span class="fnval">--</span></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="dtx" id="secFil">
+    <div class="row">
+      <span class="label" data-i18n="filTitle"></span>
+    </div>
+    <div id="modes" class="modegrid">
+      <button data-mode="0" disabled>LSB</button>
+      <button data-mode="1" disabled>USB</button>
+      <button data-mode="3" disabled>CW</button>
+      <button data-mode="7" disabled>CW-R</button>
+      <button data-mode="4" disabled>RTTY</button>
+      <button data-mode="2" disabled>AM</button>
+      <button data-mode="5" disabled>FM</button>
+      <button data-mode="23" disabled>DV</button>
+    </div>
+    <div id="fil" class="seg">
+      <button data-fil="1" disabled>FIL1</button>
+      <button data-fil="2" disabled>FIL2</button>
+      <button data-fil="3" disabled>FIL3</button>
+    </div>
+    <div class="row">
+      <span class="rowname" data-i18n="filWidth"></span>
+      <span id="filWidthValue" class="rowvalue">--</span>
+    </div>
+    <input id="filWidth" type="range" min="0" max="40" step="1" value="9" disabled data-i18n-aria="filWidth">
+    <div class="dtxscale"><span id="filMin">50 Hz</span><span id="filMax">3.6 kHz</span></div>
+  </section>
+
+  <!-- 受信はモード・フィルターの下（2026-11-15 ユーザーの希望） -->
+  <section class="dtx" id="secRx">
+    <div class="label" data-i18n="rxTitle"></div>
+    <!-- 本体の FUNCTION 画面のような四角いボタン。押すたびに切り替わる（本体と同じ） -->
+    <div class="fngrid">
+      <button id="fnPamp" class="fn" disabled><span class="fnname">P.AMP</span><span id="fnPampVal" class="fnval">--</span></button>
+      <button id="fnNotch" class="fn" disabled><span class="fnname">NOTCH</span><span id="fnNotchVal" class="fnval">--</span></button>
+      <button id="fnNb" class="fn" disabled><span class="fnname">NB</span><span id="fnNbVal" class="fnval">--</span></button>
+      <button id="fnNr" class="fn" disabled><span class="fnname">NR</span><span id="fnNrVal" class="fnval">--</span></button>
+    </div>
+  </section>
+  </div>
+
+  <div class="col">
+  <section class="dtx" id="secDtx">
+    <div class="dtxhead">
+      <span class="label" data-i18n="dtxTitle"></span>
+      <span id="dtxState" class="dtxstate"></span>
+    </div>
+    <div id="shiftMode" class="seg two">
+      <button data-mode="off" disabled>OFF</button>
+      <button data-mode="rit" disabled>RIT</button>
+    </div>
+    <div id="dtxValue" class="dtxvalue">±0 Hz</div>
+    <input id="dtxSlider" type="range" min="-500" max="500" step="10" value="0" disabled data-i18n-aria="dtxAria">
+    <div class="dtxscale"><span>−500</span><span>0</span><span>+500</span></div>
+  </section>
+
+  <section class="dtx" id="secCw">
+    <div class="label" data-i18n="cwTitle"></div>
+    <div class="row">
+      <span class="rowname" data-i18n="wpm"></span>
+      <span id="wpmValue" class="rowvalue">-- WPM</span>
+    </div>
+    <input id="wpm" type="range" min="6" max="48" step="1" value="20" disabled data-i18n-aria="wpm">
+    <div class="dtxscale"><span>6</span><span>48</span></div>
+
+    <div class="row"><span class="rowname" data-i18n="keyType"></span></div>
+    <div id="keytype" class="seg">
+      <button data-key="0" disabled data-i18n="key0"></button>
+      <button data-key="1" disabled data-i18n="key1"></button>
+      <button data-key="2" disabled data-i18n="key2"></button>
+    </div>
+
+    <div class="row"><span class="rowname" data-i18n="bk"></span></div>
+    <div id="bk" class="seg">
+      <button data-bk="0" disabled>OFF</button>
+      <button data-bk="1" disabled>SEMI</button>
+      <button data-bk="2" disabled>FULL</button>
+    </div>
+
+    <!-- モールスの文章を送る（CI-V 17。本体のキーヤーが送信する） -->
+    <div class="row"><span class="rowname" data-i18n="cwMsg"></span></div>
+    <input id="cwText" class="cwtext" type="text" maxlength="200" autocomplete="off" autocapitalize="characters" spellcheck="false" disabled data-i18n-ph="cwPh" data-i18n-aria="cwMsg">
+    <div class="seg two">
+      <button id="cwSend" disabled data-i18n="cwSend"></button>
+      <button id="cwStop" disabled data-i18n="cwStop"></button>
+    </div>
+    <div id="cwStatus" class="cwstatus"></div>
+    <div class="row"><span class="rowname" data-i18n="cwPresets"></span></div>
+    <div id="cwPresets" class="fngrid two">
+      <button class="fn" disabled><span class="fnname">M1</span><span class="fnval"></span></button>
+      <button class="fn" disabled><span class="fnname">M2</span><span class="fnval"></span></button>
+      <button class="fn" disabled><span class="fnname">M3</span><span class="fnval"></span></button>
+      <button class="fn" disabled><span class="fnname">M4</span><span class="fnval"></span></button>
+    </div>
+    <details class="cwedit">
+      <summary data-i18n="cwEdit"></summary>
+      <label class="cwp">M1 <input type="text" maxlength="200" autocomplete="off" spellcheck="false"></label>
+      <label class="cwp">M2 <input type="text" maxlength="200" autocomplete="off" spellcheck="false"></label>
+      <label class="cwp">M3 <input type="text" maxlength="200" autocomplete="off" spellcheck="false"></label>
+      <label class="cwp">M4 <input type="text" maxlength="200" autocomplete="off" spellcheck="false"></label>
+    </details>
+    <p class="note" data-i18n="cwNote"></p>
+  </section>
+
+  <section class="dtx" id="secPwr">
+    <div class="label" data-i18n="pwrTitle"></div>
+    <div class="row">
+      <span class="rowname" data-i18n="pwrSet"></span>
+      <span id="pwrValue" class="rowvalue">-- %</span>
+    </div>
+    <!-- 目盛りは今のバンドの最大出力 = 100 %（144: 100 W、430: 75 W、1200: 10 W）。W の数字は app.js が書く -->
+    <div class="pwrwrap">
+      <!-- つまみの中心が動く範囲（左右 13 px 内側）に、帯と目盛りをそろえる -->
+      <div class="pwrinner">
+        <div class="pwrbar">
+          <div id="pwrFill" class="pwrfill"></div>
+        </div>
+      </div>
+      <input id="pwr" type="range" min="0" max="100" step="1" value="50" disabled data-i18n-aria="pwr">
+      <div class="pwrscale"><span style="left:0%">0</span><span style="left:25%">25 %</span><span style="left:50%">50 %</span><span style="left:75%">75 %</span><span style="left:100%">100 %</span></div>
+    </div>
+    <div id="pwrBandMax" class="powerinfo"></div>
+    <!-- 機種（最大出力）。CI-V では見分けられないので選んでもらう -->
+    <label class="modelrow"><span class="rowname" data-i18n="modelLabel"></span>
+      <select id="model" class="model">
+        <option value="w50" data-i18n="modelW50"></option>
+        <option value="w20" data-i18n="modelW20"></option>
+        <option value="w100" data-i18n="modelW100"></option>
+      </select>
+    </label>
+  </section>
+  </div>
+  </div>
+
+  <div class="buttons">
+    <select id="baud" class="baud" data-i18n-aria="baudAria"></select>
+    <button id="connect" data-i18n="connect"></button>
+    <button id="disconnect" disabled data-i18n="disconnect"></button>
+    <button id="demo" data-i18n="demo"></button>
+  </div>
+
+  <p id="status" class="status"></p>
+
+  <details>
+    <summary data-i18n="showTitle"></summary>
+    <p class="note" data-i18n="showNote"></p>
+    <label class="check"><input type="checkbox" data-sec="secBand"> <span data-i18n="bandTitle"></span></label>
+    <label class="check"><input type="checkbox" data-sec="secDtx"> <span data-i18n="dtxTitle"></span></label>
+    <label class="check"><input type="checkbox" data-sec="secCw"> <span data-i18n="cwTitle"></span></label>
+    <label class="check"><input type="checkbox" data-sec="secPwr"> <span data-i18n="pwrTitle"></span></label>
+    <label class="check"><input type="checkbox" data-sec="secFil"> <span data-i18n="filTitle"></span></label>
+    <label class="check"><input type="checkbox" data-sec="secRx"> <span data-i18n="rxTitle"></span></label>
+  </details>
+
+  <details>
+    <summary data-i18n="firstTime"></summary>
+    <ol>
+      <li data-i18n="first1"></li>
+      <li data-i18n="first2"></li>
+      <li data-i18n="first3"></li>
+      <li data-i18n="first4"></li>
+      <li data-i18n="first5"></li>
+      <li data-i18n="first6"></li>
+    </ol>
+    <p data-i18n="firstNote"></p>
+  </details>
+
+  <!-- インターネットにつながらない所で使う（オフライン対応・zip 版）の案内 -->
+  <details>
+    <summary data-i18n="offTitle"></summary>
+    <ol>
+      <li data-i18n="off1"></li>
+      <li data-i18n="off2"></li>
+    </ol>
+    <p><a href="https://github.com/nqf18003/ic9700-usb-controller/releases/latest" target="_blank" rel="noopener" data-i18n="offZip"></a></p>
+    <p class="note" data-i18n="offNote"></p>
+  </details>
+
+  <details id="logBox" hidden>
+    <summary data-i18n="logTitle"></summary>
+    <div class="label" data-i18n="bandLogTitle"></div>
+    <pre id="bandLog"></pre>
+    <div class="label" data-i18n="cwLogTitle"></div>
+    <pre id="cwLog"></pre>
+  </details>
+</main>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
