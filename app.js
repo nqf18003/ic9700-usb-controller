@@ -50,7 +50,7 @@ function log(msg) {
 }
 // バンドの記憶だけの記録（2026-11-15）。いつもの記録は読み出しですぐ流れて消えるので、バンドの記憶の読み書きと
 // バンドボタンで移った先・その理由だけを別に残す（古い順。つなぐたびに消す）。APP_VER は、古い版が開かれていないか見分けるため。
-const APP_VER = '2026-12-23-2'; // 変えたら sw.js の CACHE も同じ名前に変える
+const APP_VER = '2026-12-23-3'; // 変えたら sw.js の CACHE も同じ名前に変える
 function blog(msg) {
   log(msg);
   const el = $('bandLog');
@@ -497,7 +497,7 @@ async function connect(kind) {
     status('stConnecting');
     const l = link;
     await l.open((b) => parser.push(b), () => { if (link === l) onClosed(); });   // 前の回の「切れた」で新しい回を閉じない
-    if (!alive(g)) return;
+    if (!alive(g)) { l.close(); return; }   // 開くのを待つ間に「切る」を押した → 開いた COM ポートを閉じる（2026-12-23。前は開いたまま残った）
     // まず周波数を読んで、命令に返事をするポートか確かめる（2026-11-23 ユーザー報告: IC-9700 の COM ポート 2 つのうち、
     // 番号の大きいほうでは周波数は出るが操作ができなかった。本体が自分から知らせる周波数（00）だけが届き、命令には返事が無いため）。
     // 返事が無ければ、何か届いていたら「もう片方のポートを」、何も届かなければ「返事がありません」と出して切る
@@ -975,7 +975,8 @@ const MORSE = { A: '.-', B: '-...', C: '-.-.', D: '-..', E: '.', F: '..-.', G: '
 const CW_DEFAULTS = ['CQ CQ CQ', '5NN TU', 'TU 73', 'QRZ?'];
 var cwJob = 0, cwBusy = false;   // var: 起動時に showCwMsg が先に呼ばれても困らないように
 function cwClean(s) {
-  return Array.from(s.toUpperCase().replace(/[“”]/g, '"').replace(/[‘’]/g, "'")).filter((c) => CW_OK.test(c)).join('').replace(/\s+/g, ' ').trim();
+  // 全角の英数字・記号・空白は半角に直す（2026-12-23。前は消えていた）
+  return Array.from(s.normalize('NFKC').toUpperCase().replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s/g, ' ')).filter((c) => CW_OK.test(c)).join('').replace(/ +/g, ' ').trim();
 }
 // 単語ごとに分ける（29 文字より長い単語は 29 文字で切る。続きがあるものは最後に空白を足して、単語の間をあける）。
 // 2026-11-15 実機: 30 文字ずつ「送り終わってから次」だと、つなぎ目に不自然な間があいた。
@@ -1269,6 +1270,14 @@ $('filWidth').addEventListener('input', () => {
   $('filWidthValue').textContent = fmtWidth(idxToHz(fil.mode, Number($('filWidth').value)));
 });
 $('filWidth').addEventListener('change', () => { fil.busy = false; if (link) sendWidth(Number($('filWidth').value)); });   // 手を離したときに送る
+// スライダーを動かして元の位置に戻して離すと change が来ず、「操作中」の印が残って本体の変化に追従しなくなった（2026-12-23）。
+// 手を離したら（change の後で）印を消し、表示を今の値に戻す
+function clearSliderBusy() {
+  if (sliderBusy) { sliderBusy = false; showOffset(); }
+  if (cw.busy.wpm || cw.busy.pct) { cw.busy.wpm = cw.busy.pct = false; showCw(); }
+  if (fil.busy) { fil.busy = false; showFilter(); }
+}
+for (const n of ['mouseup', 'touchend', 'touchcancel', 'blur']) window.addEventListener(n, () => setTimeout(clearSliderBusy, 0), true);
 document.querySelectorAll('#fil button').forEach((b) => {
   b.addEventListener('click', () => { if (link) sendFilter(Number(b.dataset.fil)); });
 });
