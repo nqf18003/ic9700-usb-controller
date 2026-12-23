@@ -50,7 +50,7 @@ function log(msg) {
 }
 // バンドの記憶だけの記録（2026-11-15）。いつもの記録は読み出しですぐ流れて消えるので、バンドの記憶の読み書きと
 // バンドボタンで移った先・その理由だけを別に残す（古い順。つなぐたびに消す）。APP_VER は、古い版が開かれていないか見分けるため。
-const APP_VER = '2026-12-23-3'; // 変えたら sw.js の CACHE も同じ名前に変える
+const APP_VER = '2026-12-23-4'; // 変えたら sw.js の CACHE も同じ名前に変える
 function blog(msg) {
   log(msg);
   const el = $('bandLog');
@@ -122,6 +122,8 @@ class SerialLink {
     await this.port.open({ baudRate: baud });
     this.onClose = onClose;
     this.closed = false;
+    // DTR・RTS はオフ（本体の USB SEND・USB キーイングに DTR/RTS が使われていると、開いただけで送信になってしまうため。2026-12-23。IC-705 版・exe 版と同じ）
+    try { await this.port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (e) { log(t('lgNoSignals', { msg: e.message })); }
     this.writer = this.port.writable.getWriter();
     this.reader = this.port.readable.getReader();
     // USB ケーブルを抜いた・本体の電源を切ったときの知らせ

@@ -185,6 +185,7 @@ const TEXTS = {
                  'This browser does not support Web Serial (USB). Open this page in Chrome or Edge on a PC.'],
   stBusy:       ['COM ポートを開けませんでした（ほかのソフトが使っているかもしれません。WSJT-X などを閉じてから、もう一度）: {msg}',
                  'Could not open the COM port (another program may be using it; close WSJT-X etc. and try again): {msg}'],
+  lgNoSignals:  ['DTR・RTS をオフにできませんでした: {msg}', 'Could not turn off DTR/RTS: {msg}'],
   lgReadFail:   ['受け取れなくなりました: {msg}', 'Read stopped: {msg}'],
 };
 
